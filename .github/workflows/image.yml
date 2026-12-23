@@ -1,0 +1,48 @@
+name: Image
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    # Every build gets a new digest, so publish only when the image can differ.
+    paths: [Containerfile, .github/workflows/image.yml]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+
+      - name: Name the image after the repo and the Caddy version
+        run: |
+          version=$(sed -nE 's/^FROM .*caddy:([0-9.]+)$/\1/p' Containerfile)
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:${version:?}" >> "$GITHUB_ENV"
+
+      - name: Set up qemu
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and check each platform
+        run: |
+          for arch in amd64 arm64; do
+            docker buildx build --platform "linux/$arch" --file Containerfile --tag "check:$arch" --load .
+            docker run --rm --platform "linux/$arch" "check:$arch" caddy version | grep -F "v${IMAGE##*:} "
+            docker run --rm --platform "linux/$arch" "check:$arch" caddy list-modules | grep -Fx dns.providers.cloudflare
+          done
+
+      - name: Publish both platforms under one tag
+        if: github.event_name == 'push'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          printf %s "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --platform linux/amd64,linux/arm64 --file Containerfile --tag "$IMAGE" --push \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .

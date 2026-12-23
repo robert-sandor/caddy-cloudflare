@@ -1,0 +1,46 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "minimumReleaseAge": "4 days",
+  "platformAutomerge": false,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "xcaddy plugins pinned in the Containerfile",
+      "managerFilePatterns": [
+        "/^Containerfile$/"
+      ],
+      "matchStrings": [
+        "--with github\\.com/(?<depName>[^@\\s]+)@(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "github-tags"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Merge without review once the image builds and passes its checks; a new major waits for a person",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Actions are pinned to major tags, so every update is a major; the PR's own run tests it",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "Release notes: the image's source label points at a packaging repo with no matching releases",
+      "matchPackageNames": [
+        "docker.io/library/caddy"
+      ],
+      "sourceUrl": "https://github.com/caddyserver/caddy"
+    }
+  ]
+}
