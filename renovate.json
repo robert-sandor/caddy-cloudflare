@@ -5,6 +5,7 @@
   ],
   "minimumReleaseAge": "4 days",
   "platformAutomerge": false,
+  "assignees": ["robert-sandor"],
   "customManagers": [
     {
       "customType": "regex",
